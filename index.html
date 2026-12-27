@@ -58,8 +58,8 @@
     opacity:0;transform:translateY(14px);animation:monte .55s cubic-bezier(.22,.61,.36,1) forwards}
   @keyframes monte{to{opacity:1;transform:none}}
   .tuile{position:relative;width:78px;height:78px;border-radius:21px;display:grid;place-items:center;
-    background:linear-gradient(155deg,#8E2330 0%, #651521 55%, #4B0E17 100%);
-    border:1px solid rgba(255,255,255,.10);
+    background:linear-gradient(155deg,#B03040 0%, #861C2A 55%, #5E1019 100%);
+    border:1px solid rgba(227,204,122,.22);
     box-shadow:0 10px 22px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.08);
     transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
   .tuile::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
@@ -71,9 +71,7 @@
   .appli:focus-visible .tuile{box-shadow:0 0 0 3px var(--or)}
   .appli .nom{font-size:12px;letter-spacing:1.5px;font-weight:600;text-transform:uppercase;text-align:center}
   .appli .nom small{display:block;font-family:var(--serif);font-style:italic;font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--sourd);margin-top:3px;font-weight:400}
-  .appli.avenir .tuile{filter:saturate(.45) brightness(.8)}
-  .appli.avenir .tuile svg{stroke:#CDBFB7}
-  .appli.avenir .nom{color:rgba(255,255,255,.62)}
+  /* 28/12/2026 (JFD) : les tuiles à venir ne sont plus grisées — toutes en rouge, pictogramme or, nom blanc ; l'état se lit dans la fiche */
 
   .pied{margin-top:38px;padding:14px 4px 0;border-top:1px solid var(--ligne);font-size:12px;color:var(--sourd);display:flex;gap:8px 18px;flex-wrap:wrap}
   .pied .pt{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#7C6A72;vertical-align:1px}
@@ -214,7 +212,7 @@ async function verifier(){
    quand elle le sera. L'ordre de construction (arbitrage du 27/12/2026) est rappelé dans chaque fiche.
    ====================================================================================================================== */
 const TUILES = [
-  { id: "location", nom: "Location", sous: "baux, loyers, quittances", etat: "avenir", rang: "Première tuile à construire",
+  { id: "location", nom: "Location", sous: "baux, loyers, quittances", etat: "avenir", rang: "Deuxième",
     icone: '<path d="M6 21V8l6-4 6 4v13"/><path d="M3 21h18"/><path d="M10 21v-5h4v5"/><path d="M9.5 11h1M13.5 11h1"/>',
     texte: "Les biens loués, leurs baux, les loyers encaissés et les quittances.",
     points: ["Quittances, pour commencer", "Baux et modèles", "Contrôle des loyers versés"] },
@@ -222,7 +220,7 @@ const TUILES = [
     icone: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M7 15l4-4 3 3 5-6"/><path d="M16 8h3v3"/>',
     texte: "Les placements et leur suivi.",
     points: ["Contenu à cadrer ensemble"] },
-  { id: "viager", nom: "Viager", sous: "rente, charges, prêt", etat: "avenir", rang: "Cinquième, après l'étude de l'accès aux relevés",
+  { id: "viager", nom: "Viager", sous: "rente, charges, prêt", etat: "avenir", rang: "Première tuile à construire",
     icone: '<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 8 6 8 9s-8 4-8 9"/><path d="M16 3c0 5-8 6-8 9s8 4 8 9"/>',
     texte: "Le suivi du viager : il se tait, sauf alerte ou bilan du mois.",
     points: ["Rente, charges et impôts du bien", "Échéances du prêt", "Révision annuelle de la rente, avec rappel de modifier le virement"] },
