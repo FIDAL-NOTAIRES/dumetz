@@ -1,9 +1,9 @@
-// DUMETZ — api/etat.js — socle 0.2 (27/12/2026)
+// DUMETZ — api/etat.js — socle 0.3 (27/12/2026)
 // GET /api/etat : dit à la page que le SERVEUR a bien reconnu le propriétaire, et si la base de données répond.
 // Ne lit et n'écrit encore aucune donnée : les tuiles viendront une à une.
 import { verifierProprietaire, refuser } from "./_acces.js";
 
-const VERSION = "0.2";
+const VERSION = "0.3";
 
 async function etatBase() {
   if (!process.env.DATABASE_URL) return "absente";          // variable pas encore posée sur le projet
