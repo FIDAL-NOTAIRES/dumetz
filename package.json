@@ -1,0 +1,10 @@
+{
+  "name": "dumetz",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DUMETZ — appli personnelle de Jean-François Dumetz (location, viager, achat-revente, placements, échéancier, sociétés, santé)",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  }
+}
