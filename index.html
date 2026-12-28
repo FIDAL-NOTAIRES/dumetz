@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DUMETZ">
 <title>DUMETZ</title>
-<!-- DUMETZ — socle 0.5 (28/12/2026)
+<!-- DUMETZ — version 0.6 (28/12/2026) — 0.6 : tuile VIAGER, tableau de bord (bien, rente, financement)
      Lanceur à tuiles. Entrée par la connexion de la PLATEFORME (CARNET), réservée au propriétaire ; rien n'est affiché
      tant que le SERVEUR de l'appli (/api/etat) ne l'a pas reconnu.
      0.4 : même dessin et mêmes polices que le lanceur FIDAL Apps, en ROUGE BORDEAUX (FIDAL Apps est bleu nuit, FIDAL Test vert) ;
@@ -119,6 +119,22 @@
   #vue .vue-bas{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px calc(12px + var(--bas))}
   #vue .vue-bas .plein{flex:1 1 100%;padding:13px 14px;font-size:16px}
   #fiche .mut-note{font-size:12.5px;color:var(--sourd)}
+  /* ---------- tableau de bord du viager ---------- */
+  #fiche .carte.large{max-width:760px}
+  #fiche .vg-l{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0;border-bottom:1px dashed var(--ligne);font-size:14px;line-height:1.4}
+  #fiche .vg-l span{color:var(--sourd);flex:0 1 auto}
+  #fiche .vg-l b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;color:#fff}
+  #fiche .vg-gros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 10px}
+  #fiche .vg-case{border:1px solid var(--ligne);border-radius:12px;background:rgba(0,0,0,.16);padding:10px 12px}
+  #fiche .vg-case small{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--sourd);margin-bottom:3px}
+  #fiche .vg-case b{font-family:var(--serif);font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+  #fiche .vg-case i{display:block;font-size:11.5px;color:var(--sourd);margin-top:2px}
+  #fiche .vg-alerte{border:1px solid var(--or);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13.5px;line-height:1.5;color:#FBEFC4;background:rgba(227,204,122,.08)}
+  #fiche .vg-lot{padding:8px 0;border-bottom:1px dashed var(--ligne);font-size:14px;line-height:1.45}
+  #fiche .vg-lot b{color:#fff} #fiche .vg-lot span{color:var(--sourd)}
+  #fiche .vg-sous{margin:14px 0 4px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--sourd);font-weight:600}
+  #fiche textarea{width:100%;min-height:260px;padding:10px 12px;border:1px solid var(--ligne);border-radius:10px;background:rgba(0,0,0,.25);color:#fff;font:12.5px/1.45 ui-monospace,Consolas,monospace}
+  #fiche .vg-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
   @media (min-width:900px){ #fiche{align-items:center} }
 
   /* ---------- voile d'accès (connexion de la PLATEFORME) ---------- */
@@ -246,7 +262,7 @@ const TUILES = [
     icone: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M7 15l4-4 3 3 5-6"/><path d="M16 8h3v3"/>',
     texte: "Les placements et leur suivi.",
     points: ["Contenu à cadrer ensemble"] },
-  { id: "viager", nom: "Viager", sous: "rente, charges, prêt", etat: "avenir", rang: "Première tuile à construire",
+  { id: "viager", nom: "Viager", sous: "rente, charges, prêt", etat: "service", rang: "Tableau de bord en service ; charges, impôts et alertes à venir",
     icone: '<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 8 6 8 9s-8 4-8 9"/><path d="M16 3c0 5-8 6-8 9s8 4 8 9"/>',
     texte: "Le suivi du viager : il se tait, sauf alerte ou bilan du mois.",
     points: ["Rente, charges et impôts du bien", "Échéances du prêt", "Révision annuelle de la rente, avec rappel de modifier le virement"] },
@@ -267,7 +283,7 @@ const TUILES = [
     texte: "Mes documents médicaux, faciles à retrouver et toujours disponibles.",
     points: ["Pour moi seul", "Documents chiffrés, rangés à part chez un hébergeur certifié"] },
 ];
-const LIBELLE_ETAT = { avenir: "À venir" };
+const LIBELLE_ETAT = { avenir: "À venir", service: "En service" };
 
 function dessinerGrille(){
   const g = document.getElementById("grille"); g.innerHTML = "";
@@ -287,7 +303,9 @@ function ouvrirFiche(t){
   document.getElementById("fiche-etat").textContent = LIBELLE_ETAT[t.etat] || t.etat;
   document.getElementById("fiche-corps").innerHTML = "<p>" + echap(t.texte) + "</p><ul>" + t.points.map((p) => "<li>" + echap(p) + "</li>").join("") + "</ul><p><i>" + echap(t.rang) + ".</i></p>";
   document.getElementById("fiche").hidden = false; document.getElementById("fiche-fermer").focus();
+  document.querySelector("#fiche .carte").classList.toggle("large", t.id === "viager");
   if (t.id === "sante") blocMutuelle();
+  if (t.id === "viager") vgOuvrir();
 }
 
 /* =====================================================================================================================
@@ -520,6 +538,189 @@ async function mutEnvoyer(image){
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   location.href = "mailto:?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(texte);
   blocMutuelle("Sur ce poste, l’image vient d’être enregistrée dans les téléchargements : joignez-la au message qui s’ouvre.", true);
+}
+/* =====================================================================================================================
+   VIAGER — tableau de bord (0.6, 28/12/2026). Trois blocs, dans l'ordre arrêté par JFD le 28/12/2026 :
+   1) CARACTÉRISTIQUES DU BIEN (désignation complète reprise de l'acte) ;
+   2) RENTE : montant initial, montant actuel, quatre prochains versements ; indice de départ, indice actuel, prochaine révision ;
+   3) FINANCEMENT : montant initial du prêt, mensualité actuelle, quatre prochaines mensualités, reste à rembourser.
+   Le dépôt est public : AUCUNE donnée ici. Tout vient de la « fiche » gardée dans la base (api/fiche.js), que le
+   propriétaire dépose et met à jour depuis cet écran. Le code ne fait que les calculs et la mise en forme :
+   - rente : nouveau montant = dernier montant × nouvel indice ÷ indice ayant servi au dernier montant (arrondi au centime) ;
+     quand l'INSEE change de base, la révision porte « indice_precedent » = l'ancien indice exprimé dans la nouvelle base ;
+   - un versement prend le montant en vigueur à sa date ; après une révision pas encore saisie, il est « à réviser » ;
+   - prêt : le tableau de la banque (« echeances ») s'il est dans la fiche ; à défaut, un calcul à mensualité constante
+     à partir du taux, de la durée et de la première échéance, signalé comme tel.
+   ===================================================================================================================== */
+const VG = { cle: "viager" };
+let vgFiche = null, vgMaj = null;
+const vgNum = (x) => typeof x === "number" && isFinite(x);
+const vgCent = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+const vgEuro = (n, dec) => vgNum(n) ? n.toLocaleString("fr-FR", { minimumFractionDigits: dec == null ? 2 : dec, maximumFractionDigits: dec == null ? 2 : dec }) + " €" : "—";
+const vgIndice = (n) => vgNum(n) ? n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
+function vgDate(iso){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+const vgJour = (d) => d ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—";
+function vgMois(am){ const m = /^(\d{4})-(\d{2})$/.exec(String(am || "")); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : ""; }
+function vgMinuit(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function vgPlusMois(d, n){ const c = new Date(d.getFullYear(), d.getMonth() + n, 1); const fin = new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate(); c.setDate(Math.min(d.getDate(), fin)); return c; }
+
+/* ---------- la rente : paliers, montant en vigueur, prochains versements, prochaine révision ---------- */
+function vgRente(r, auj){
+  auj = vgMinuit(auj);
+  const acte = vgDate(r.date_acte); if (!acte || !vgNum(r.initiale)) throw new Error("rente");
+  const dep = r.indice_depart || {};
+  const paliers = [{ depuis: acte, montant: r.initiale, indice: dep.valeur, mois: dep.mois }];
+  (r.revisions || []).map((v) => Object.assign({}, v, { d: vgDate(v.date) })).filter((v) => v.d && vgNum(v.indice)).sort((a, b) => a.d - b.d).forEach((v) => {
+    const p = paliers[paliers.length - 1], base = vgNum(v.indice_precedent) ? v.indice_precedent : p.indice;
+    if (!vgNum(base) || !base) return;
+    paliers.push({ depuis: v.d, montant: vgCent(p.montant * v.indice / base), indice: v.indice, mois: v.indice_mois, note: v.note || "" });
+  });
+  const dernier = paliers[paliers.length - 1];
+  const prochaine = new Date(dernier.depuis.getFullYear() + 1, acte.getMonth(), acte.getDate());
+  const enVigueur = (d) => { let p = paliers[0]; paliers.forEach((x) => { if (x.depuis <= d) p = x; }); return p; };
+  const jour = vgNum(r.jour) ? r.jour : 5;
+  let d = new Date(auj.getFullYear(), auj.getMonth(), jour); if (d < auj) d = new Date(auj.getFullYear(), auj.getMonth() + 1, jour);
+  const versements = [];
+  for (let i = 0; i < 4; i++) { const x = new Date(d.getFullYear(), d.getMonth() + i, jour); versements.push({ date: x, montant: x >= prochaine ? null : enVigueur(x).montant }); }
+  const moisDepart = /^(\d{4})-(\d{2})$/.exec(String(dep.mois || ""));
+  const moisAttendu = moisDepart ? prochaine.getFullYear() + "-" + moisDepart[2] : "";
+  return { paliers, initial: paliers[0], actuel: enVigueur(auj), dernier, prochaine, enRetard: prochaine <= auj, moisAttendu, versements };
+}
+
+/* ---------- le prêt : tableau de la banque, ou calcul à mensualité constante ---------- */
+function vgPret(p, auj){
+  auj = vgMinuit(auj);
+  let ech = [], calcule = false;
+  if (Array.isArray(p.echeances) && p.echeances.length) {
+    ech = p.echeances.map((e) => ({ date: vgDate(e.date), montant: e.montant, restant: e.restant })).filter((e) => e.date && vgNum(e.montant)).sort((a, b) => a.date - b.date);
+  } else if (vgNum(p.montant) && vgNum(p.taux) && vgNum(p.duree_mois) && p.duree_mois > 0 && vgDate(p.premiere_echeance)) {
+    calcule = true;
+    const t = p.taux / 1200, n = Math.round(p.duree_mois), un = vgDate(p.premiere_echeance), ass = vgNum(p.assurance_mensuelle) ? p.assurance_mensuelle : 0;
+    const m = vgCent(t ? p.montant * t / (1 - Math.pow(1 + t, -n)) : p.montant / n);
+    let restant = p.montant;
+    for (let k = 0; k < n; k++) {
+      const interet = vgCent(restant * t); let capital = vgCent(m - interet); if (k === n - 1 || capital > restant) capital = restant;
+      restant = vgCent(restant - capital);
+      ech.push({ date: vgPlusMois(un, k), montant: vgCent(capital + interet + ass), restant });
+    }
+  }
+  if (!ech.length) return { tableau: false };
+  const avenir = ech.filter((e) => e.date >= auj), passe = ech.filter((e) => e.date < auj);
+  const derniere = passe[passe.length - 1];
+  return { tableau: true, calcule, prochaines: avenir.slice(0, 4), mensualite: avenir.length ? avenir[0].montant : null,
+    reste: derniere ? (vgNum(derniere.restant) ? derniere.restant : null) : (vgNum(p.montant) ? p.montant : null),
+    fin: ech[ech.length - 1].date, solde: !avenir.length };
+}
+
+/* ---------- l'écran ---------- */
+const vgL = (lib, val) => val ? '<div class="vg-l"><span>' + echap(lib) + "</span><b>" + echap(val) + "</b></div>" : "";
+const vgC = (lib, val, sous) => '<div class="vg-case"><small>' + echap(lib) + "</small><b>" + echap(val) + "</b>" + (sous ? "<i>" + echap(sous) + "</i>" : "") + "</div>";
+const vgNotes = (l) => (Array.isArray(l) ? l : []).map((n) => '<p class="mut-note">' + echap(n) + "</p>").join("");
+
+function vgBlocBien(b){
+  let h = "<h3>Caractéristiques du bien</h3>";
+  if (b.titre) h += "<p><b>" + echap(b.titre) + "</b></p>";
+  if (b.designation) h += "<p>" + echap(b.designation) + "</p>";
+  h += vgL("Cadastre", b.cadastre);
+  if (Array.isArray(b.lots) && b.lots.length) {
+    h += '<p class="vg-sous">Lots de copropriété</p>';
+    h += b.lots.map((l) => '<div class="vg-lot"><b>Lot ' + echap(l.numero) + (l.nature ? " — " + echap(l.nature) : "") + "</b>" +
+      (l.detail ? "<br>" + echap(l.detail) : "") +
+      ([l.tantiemes, l.surface].filter(Boolean).length ? "<br><span>" + echap([l.tantiemes, l.surface].filter(Boolean).join(" · ")) + "</span>" : "") + "</div>").join("");
+  }
+  h += vgNotes(b.precisions);
+  const a = b.acquisition || {};
+  if (Object.keys(a).length) {
+    h += '<p class="vg-sous">Acquisition</p>';
+    h += vgL("Acte", [a.date ? vgJour(vgDate(a.date)) : "", a.notaire].filter(Boolean).join(", "));
+    h += vgL("Prix", vgNum(a.prix) ? vgEuro(a.prix, 0) : "") + vgL("Bouquet payé à l’acte", vgNum(a.bouquet) ? vgEuro(a.bouquet, 0) : "");
+    h += vgL("Valeur vénale retenue à l’acte", vgNum(a.valeur_venale) ? vgEuro(a.valeur_venale, 0) : "") + vgL("Occupation", a.occupation);
+  }
+  return h;
+}
+function vgBlocRente(r, auj){
+  const c = vgRente(r, auj);
+  let h = "<h3>Rente</h3>" + '<div class="vg-gros">' + vgC("Montant initial", vgEuro(c.initial.montant), "par mois, au " + vgJour(c.initial.depuis)) +
+    vgC("Montant actuel", vgEuro(c.actuel.montant), "par mois, depuis le " + vgJour(c.actuel.depuis)) +
+    (vgNum(r.virement) ? vgC("Virement en place", vgEuro(r.virement), "à la banque") : "") + "</div>";
+  if (vgNum(r.virement) && Math.abs(r.virement - c.actuel.montant) >= 0.005)
+    h += '<div class="vg-alerte">Le virement en place (' + echap(vgEuro(r.virement)) + ") ne correspond pas à la rente due (" + echap(vgEuro(c.actuel.montant)) +
+      ") : écart de " + echap(vgEuro(vgCent(c.actuel.montant - r.virement))) + " par mois. À modifier à la banque.</div>";
+  if (c.enRetard) h += '<div class="vg-alerte">La révision du ' + echap(vgJour(c.prochaine)) + " n’est pas encore dans la fiche" + (c.moisAttendu ? " (indice de " + echap(vgMois(c.moisAttendu)) + ")" : "") + ".</div>";
+  h += '<p class="vg-sous">Quatre prochains versements</p>' + c.versements.map((v) => vgL(vgJour(v.date), v.montant == null ? "à réviser" : vgEuro(v.montant))).join("");
+  h += '<p class="vg-sous">Indice</p>' + vgL("Indice retenu", r.indice_nom);
+  h += vgL("Indice de départ", vgIndice(c.initial.indice) + (c.initial.mois ? " (" + vgMois(c.initial.mois) + ")" : ""));
+  h += vgL("Indice actuel", vgIndice(c.dernier.indice) + (c.dernier.mois ? " (" + vgMois(c.dernier.mois) + ")" : ""));
+  if (c.dernier.note) h += '<p class="mut-note">' + echap(c.dernier.note) + "</p>";
+  h += vgL("Prochaine révision", vgJour(c.prochaine) + (c.moisAttendu ? ", sur l’indice de " + vgMois(c.moisAttendu) : ""));
+  return h + vgNotes(r.notes);
+}
+function vgBlocPret(p, auj){
+  const c = vgPret(p, auj);
+  let h = "<h3>Financement</h3>" + '<div class="vg-gros">' + vgC("Montant initial du prêt", vgNum(p.montant) ? vgEuro(p.montant, 0) : "—", p.banque || "") +
+    vgC("Mensualité actuelle", c.tableau && !c.solde ? vgEuro(c.mensualite) : "—", c.tableau ? (c.solde ? "prêt soldé" : "par mois") : "à compléter") +
+    vgC("Reste à rembourser", c.tableau ? vgEuro(c.reste) : "—", c.tableau ? "capital, après la dernière échéance payée" : "à compléter") + "</div>";
+  if (!c.tableau) h += '<div class="vg-alerte">Le tableau d’amortissement n’est pas encore dans la fiche : les mensualités et le reste à rembourser s’afficheront dès qu’il y sera.</div>';
+  else {
+    if (c.calcule) h += '<p class="mut-note">Montants calculés à partir du taux et de la durée : à rapprocher du tableau de la banque.</p>';
+    if (c.prochaines.length) h += '<p class="vg-sous">Quatre prochaines mensualités</p>' + c.prochaines.map((e) => vgL(vgJour(e.date), vgEuro(e.montant))).join("");
+  }
+  h += '<p class="vg-sous">Le prêt</p>' + vgL("Acte de prêt", [p.date_acte ? vgJour(vgDate(p.date_acte)) : "", p.notaire].filter(Boolean).join(", "));
+  h += vgL("Taux", vgNum(p.taux) ? p.taux.toLocaleString("fr-FR", { maximumFractionDigits: 3 }) + " %" : "") + vgL("Durée", vgNum(p.duree_mois) ? p.duree_mois + " mois" : "");
+  h += vgL("Dernière échéance", c.tableau ? vgJour(c.fin) : "") + vgL("Emploi", p.emploi);
+  return h + vgNotes(p.notes);
+}
+function vgVisible(){ return ficheCourante === "viager" && !document.getElementById("fiche").hidden; }
+async function vgOuvrir(msg){
+  if (!vgVisible()) return;
+  const corps = document.getElementById("fiche-corps");
+  corps.innerHTML = '<p class="mut-note">Lecture de la fiche…</p>';
+  let r, d = {};
+  try { r = await appel("/api/fiche?cle=" + VG.cle); d = await r.json().catch(() => ({})); } catch (e) { r = null; }
+  if (!vgVisible()) return;
+  if (!r || !r.ok) {
+    corps.innerHTML = "<p>" + echap(d.erreur || "La fiche ne peut pas être lue pour l’instant.") + '</p><div class="vg-actions"><button type="button" class="doc-b plein" id="vg-re">Réessayer</button></div>';
+    document.getElementById("vg-re").onclick = () => vgOuvrir(); return;
+  }
+  vgFiche = d.present && d.donnees && typeof d.donnees === "object" ? d.donnees : null; vgMaj = d.present ? d.maj : null;
+  vgDessiner(msg);
+}
+function vgDessiner(msg){
+  if (!vgVisible()) return;
+  const corps = document.getElementById("fiche-corps"), auj = new Date();
+  const note = msg ? '<p class="mut-note" role="status">' + echap(msg) + "</p>" : "";
+  let h = "";
+  if (!vgFiche) h = "<p>Aucune fiche n’est encore déposée pour le viager. Collez la fiche de données pour afficher le tableau de bord.</p>";
+  else {
+    const bloc = (f, ...a) => { try { return f(...a); } catch (e) { return '<div class="vg-alerte">Ce bloc ne peut pas être affiché : la fiche est incomplète sur ce point.</div>'; } };
+    h = (vgFiche.bien ? bloc(vgBlocBien, vgFiche.bien) : "") + (vgFiche.rente ? bloc(vgBlocRente, vgFiche.rente, auj) : "") + (vgFiche.pret ? bloc(vgBlocPret, vgFiche.pret, auj) : "");
+    if (!h) h = "<p>La fiche déposée ne contient aucun des trois blocs (bien, rente, prêt).</p>";
+  }
+  const maj = vgMaj && isFinite(+vgMaj) ? '<p class="mut-note">Fiche mise à jour le ' + echap(new Date(+vgMaj).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })) + ".</p>" : "";
+  corps.innerHTML = note + h + '<div class="vg-actions"><button type="button" class="doc-b' + (vgFiche ? "" : " plein") + '" id="vg-saisir">' + (vgFiche ? "Mettre à jour la fiche" : "Déposer la fiche") + "</button></div>" + maj;
+  document.getElementById("vg-saisir").onclick = vgSaisir;
+}
+function vgSaisir(){
+  if (!vgVisible()) return;
+  const corps = document.getElementById("fiche-corps");
+  corps.innerHTML = "<h3>Fiche de données du viager</h3><p>Collez ici la fiche, ou corrigez-la, puis enregistrez. Elle est gardée dans la base de l’appli, pas dans le code.</p>" +
+    '<textarea id="vg-texte" spellcheck="false" autocomplete="off"></textarea><p class="mut-note" id="vg-err" role="alert"></p>' +
+    '<div class="vg-actions"><button type="button" class="doc-b plein" id="vg-ok">Enregistrer</button><button type="button" class="doc-b" id="vg-non">Annuler</button></div>';
+  const t = document.getElementById("vg-texte"), err = document.getElementById("vg-err");
+  t.value = vgFiche ? JSON.stringify(vgFiche, null, 2) : "";
+  document.getElementById("vg-non").onclick = () => vgDessiner();
+  document.getElementById("vg-ok").onclick = async () => {
+    let d; const brut = t.value.trim().replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "");
+    try { d = JSON.parse(brut); } catch (e) { d = null; }
+    if (!d || typeof d !== "object" || Array.isArray(d)) { err.textContent = "La fiche n’est pas lisible : collez-la en entier, de la première accolade à la dernière."; return; }
+    const b = document.getElementById("vg-ok"); b.disabled = true; err.textContent = "Enregistrement…";
+    let r, rep = {};
+    try { r = await appel("/api/fiche", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle: VG.cle, donnees: d }) }); rep = await r.json().catch(() => ({})); } catch (e) { r = null; }
+    if (!vgVisible()) return;
+    if (r && r.ok && rep.ok) { vgFiche = d; vgMaj = rep.maj; vgDessiner("Fiche enregistrée dans la base."); return; }
+    b.disabled = false; err.textContent = rep.erreur || "L’enregistrement n’a pas abouti. Réessayez.";
+  };
+  t.focus();
 }
 function fermerFiche(){ document.getElementById("fiche").hidden = true; if(ficheRetour && ficheRetour.focus) ficheRetour.focus(); }
 document.getElementById("fiche-fermer").addEventListener("click", fermerFiche);
