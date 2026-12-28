@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DUMETZ">
 <title>DUMETZ</title>
-<!-- DUMETZ — socle 0.4 (28/12/2026)
+<!-- DUMETZ — socle 0.5 (28/12/2026)
      Lanceur à tuiles. Entrée par la connexion de la PLATEFORME (CARNET), réservée au propriétaire ; rien n'est affiché
      tant que le SERVEUR de l'appli (/api/etat) ne l'a pas reconnu.
      0.4 : même dessin et mêmes polices que le lanceur FIDAL Apps, en ROUGE BORDEAUX (FIDAL Apps est bleu nuit, FIDAL Test vert) ;
@@ -99,6 +99,18 @@
   #fiche .doc-b{flex:none;white-space:nowrap;padding:9px 11px;font-size:13.5px}
   .doc-b,#vue button{padding:9px 14px;border:1px solid rgba(246,238,223,.45);border-radius:10px;background:none;color:#F6EEDF;font-weight:600;font-size:14px}
   .doc-b.plein,#vue button.plein{background:#F6EEDF;border-color:#F6EEDF;color:#4A0D14}
+  #code{position:fixed;inset:0;z-index:70;background:rgba(20,3,6,.8);display:flex;align-items:center;justify-content:center;padding:18px}
+  .code-carte{width:100%;max-width:380px;background:#fff;color:#4A0D14;border-top:4px solid #4A0D14;border-radius:14px;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .code-carte h2{margin:0 0 6px;font-family:var(--serif);font-size:22px;font-weight:700}
+  .code-carte p{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:#3A2226}
+  .code-carte label{display:block;margin:10px 0 3px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#6B5A60}
+  .code-carte input{width:100%;padding:10px 12px;border:1px solid #DCD3D6;border-radius:8px;font:inherit;font-size:22px;letter-spacing:.35em;text-align:center;background:#fff;color:#4A0D14}
+  .code-carte input:focus{outline:2px solid #B08A2E;outline-offset:1px}
+  .code-carte .code-err{min-height:18px;margin:8px 0 0;color:#B3122E;font-weight:600;font-size:13px}
+  .code-actions{display:flex;gap:10px;margin-top:10px}
+  .code-carte button{padding:10px 16px;border:1px solid #4A0D14;border-radius:8px;background:none;color:#4A0D14;font-weight:600;font-size:14px}
+  .code-carte button.plein{flex:1;background:#4A0D14;color:#fff} .code-carte button[disabled]{opacity:.55}
+  .code-carte .code-oubli{display:block;margin-top:14px;padding:0;border:0;font-weight:400;font-size:12.5px;text-decoration:underline;color:#6B5A60}
   #vue{position:fixed;inset:0;z-index:60;background:#24060A;display:flex;flex-direction:column}
   #vue .vue-barre{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-family:var(--serif);font-size:18px;font-weight:600}
   #vue .vue-zone{flex:1;overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}
@@ -267,23 +279,34 @@ function dessinerGrille(){
   });
 }
 let ficheRetour = null;
+let ficheCourante = null;
 function ouvrirFiche(t){
+  ficheCourante = t.id; mutFermerVue();
   ficheRetour = document.activeElement;
   document.getElementById("fiche-titre").textContent = t.nom;
   document.getElementById("fiche-etat").textContent = LIBELLE_ETAT[t.etat] || t.etat;
   document.getElementById("fiche-corps").innerHTML = "<p>" + echap(t.texte) + "</p><ul>" + t.points.map((p) => "<li>" + echap(p) + "</li>").join("") + "</ul><p><i>" + echap(t.rang) + ".</i></p>";
-  if (t.id === "sante") blocMutuelle();
   document.getElementById("fiche").hidden = false; document.getElementById("fiche-fermer").focus();
+  if (t.id === "sante") blocMutuelle();
 }
 
 /* =====================================================================================================================
-   CARTE DE MUTUELLE (28/12/2026, JFD) — dans la fiche Santé : l'image de la carte et un bouton « Envoyer par mail »
-   (à la pharmacie, par exemple). L'image est choisie une fois sur l'appareil et N'EN SORT PAS : elle est gardée dans
-   le navigateur de cet appareil (IndexedDB), jamais envoyée au serveur de l'appli, jamais dans le dépôt (qui est public).
-   L'envoi passe par la feuille de partage de l'appareil (Mail, avec l'image en pièce jointe) ; sur un poste qui ne sait
-   pas partager un fichier, l'image est enregistrée et un message vide s'ouvre, à compléter en joignant l'image.
+   CARTE DE MUTUELLE — dans la fiche Santé : une LIGNE par document (son nom, « Afficher », « Envoyer par mail »).
+   28/12/2026 (JFD), trois arbitrages du même jour :
+   1) la carte est rangée DANS LA BASE de l'appli (api/document.js, sous le contrôle du propriétaire), pour être disponible
+      sur tous ses appareils ; une copie est gardée sur l'appareil (IndexedDB) pour servir sans réseau, à la pharmacie ;
+   2) elle est CHIFFRÉE ICI, dans le navigateur, par un CODE À 6 CHIFFRES, avant de quitter l'appareil : la base et la copie
+      de l'appareil ne contiennent que du contenu illisible sans ce code (AES-GCM 256 ; clé tirée du code par PBKDF2-SHA-256,
+      600 000 tours, sel aléatoire). Le code n'est écrit nulle part : ni dans la base, ni sur l'appareil, ni dans le dépôt ;
+   3) il faut DÉVERROUILLER la carte par ce code avant de l'afficher ou de l'envoyer ; l'image déchiffrée ne vit qu'en
+      mémoire, et la carte se reverrouille après dix minutes ou à la fermeture de l'appli.
+   Limite connue, dite à JFD : six chiffres, c'est un million de codes ; le chiffrement arrête une lecture de la base, pas
+   quelqu'un qui aurait volé la base ET des jours de calcul. Code oublié : rien ne le retrouve, on retire la carte et on
+   la rajoute.
+   Format du contenu chiffré : « DMZ1 » (4 octets) + sel (16) + vecteur (12) + AES-GCM( [longueur du type] [type] [image] ).
    ===================================================================================================================== */
-const MUT = { base: "dumetz-appareil", magasin: "documents", cle: "carte-mutuelle", nom: "Carte mutuelle.jpg" };
+const MUT = { base: "dumetz-appareil", magasin: "documents", cle: "carte-mutuelle", nom: "Carte mutuelle.jpg", max: 3 * 1024 * 1024,
+  type: "application/x-dumetz-chiffre", tours: 600000, veille: 10 * 60 * 1000 };
 function mutBase(){
   return new Promise((ok, ko) => { const q = indexedDB.open(MUT.base, 1);
     q.onupgradeneeded = () => q.result.createObjectStore(MUT.magasin); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
@@ -293,29 +316,171 @@ async function mutFaire(mode, geste){
   return new Promise((ok, ko) => { const tr = b.transaction(MUT.magasin, mode), q = geste(tr.objectStore(MUT.magasin));
     tr.oncomplete = () => { b.close(); ok(q && q.result); }; tr.onerror = tr.onabort = () => { b.close(); ko(tr.error); }; });
 }
+/* copie de l'appareil : { chiffre, maj } (« maj » : horodatage de la base, absent tant que le dépôt n'a pas abouti) ;
+   ou { clair } pour une image ajoutée avec la toute première version, pas encore protégée par un code */
+async function mutLocale(){
+  let v = null; try { v = await mutFaire("readonly", (m) => m.get(MUT.cle)); } catch (e) {}
+  if (!v) return null;
+  if (v instanceof Blob) return { clair: v };
+  if (v.chiffre) return v;
+  return v.image ? { clair: v.image } : null;
+}
+const mutGarder = (chiffre, maj) => mutFaire("readwrite", (m) => m.put({ chiffre, maj: maj || null }, MUT.cle));
+const mutOublier = () => mutFaire("readwrite", (m) => m.delete(MUT.cle));
+function mutEnBase64(blob){
+  return new Promise((ok, ko) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(",")[1] || ""); l.onerror = () => ko(l.error); l.readAsDataURL(blob); });
+}
+function mutDepuisBase64(donnees, type){
+  const b = atob(donnees), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
+  return new Blob([o], { type });
+}
+const mutOctets = (blob) => new Promise((ok, ko) => { const l = new FileReader(); l.onload = () => ok(new Uint8Array(l.result)); l.onerror = () => ko(l.error); l.readAsArrayBuffer(blob); });
+
+/* ---------- chiffrement ---------- */
+async function mutCle(code, sel){
+  const m = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: MUT.tours, hash: "SHA-256" }, m, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function mutChiffrer(image, cle, sel){
+  const iv = crypto.getRandomValues(new Uint8Array(12)), t = new TextEncoder().encode(image.type || "image/jpeg"), o = await mutOctets(image);
+  const clair = new Uint8Array(1 + t.length + o.length); clair[0] = t.length; clair.set(t, 1); clair.set(o, 1 + t.length);
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cle, clair));
+  return new Blob([new TextEncoder().encode("DMZ1"), sel, iv, c], { type: MUT.type });
+}
+/* rend { image, cle, sel } ; lève une erreur si le code est faux (AES-GCM vérifie l'intégrité) */
+async function mutDechiffrer(chiffre, code){
+  const o = await mutOctets(chiffre);
+  if (o.length < 40 || new TextDecoder().decode(o.subarray(0, 4)) !== "DMZ1") throw new Error("format");
+  const sel = o.slice(4, 20), cle = await mutCle(code, sel);
+  const clair = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: o.slice(20, 32) }, cle, o.subarray(32)));
+  const n = clair[0];
+  return { image: new Blob([clair.subarray(1 + n)], { type: new TextDecoder().decode(clair.subarray(1, 1 + n)) }), cle, sel };
+}
+/* carte déverrouillée : en mémoire seulement, dix minutes au plus */
+let mutOuvert = null, mutMinuterie = null;
+function mutVerrouiller(){ mutOuvert = null; clearTimeout(mutMinuterie); mutFermerVue(); }
+function mutTenirOuvert(o){
+  mutOuvert = o; clearTimeout(mutMinuterie);
+  mutMinuterie = setTimeout(() => { mutVerrouiller(); blocMutuelle("Carte reverrouillée après dix minutes.", true); }, MUT.veille);
+}
+
+/* ---------- saisie du code ---------- */
+/* o : { titre, texte, nouveau (demande le code deux fois), oubli (propose de retirer la carte) } ; valider(code) rend un
+   message d'erreur, ou rien quand c'est bon */
+function mutFermerCode(){ const c = document.getElementById("code"); if (c) c.remove(); }
+function mutDemanderCode(o, valider){
+  mutFermerCode();
+  const c = document.createElement("div"); c.id = "code"; c.setAttribute("role", "dialog"); c.setAttribute("aria-modal", "true"); c.setAttribute("aria-label", o.titre);
+  const champ = (id, lib) => '<label for="' + id + '">' + lib + '</label><input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">';
+  c.innerHTML = '<form class="code-carte"><h2>' + echap(o.titre) + "</h2><p>" + echap(o.texte) + "</p>" + champ("code-1", o.nouveau ? "Code à 6 chiffres" : "Votre code à 6 chiffres") +
+    (o.nouveau ? champ("code-2", "Le même code, une seconde fois") : "") + '<p class="code-err" id="code-err" role="alert"></p>' +
+    '<div class="code-actions"><button type="submit" class="plein" id="code-ok">Valider</button><button type="button" id="code-non">Annuler</button></div>' +
+    (o.oubli ? '<button type="button" class="code-oubli" id="code-oubli">Code oublié ? Retirer la carte</button>' : "") + "</form>";
+  document.body.appendChild(c);
+  const err = document.getElementById("code-err"), ok = document.getElementById("code-ok"), un = document.getElementById("code-1");
+  document.getElementById("code-non").onclick = mutFermerCode;
+  c.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault(); const code = un.value.trim();
+    if (!/^[0-9]{6}$/.test(code)) { err.textContent = "Le code fait exactement 6 chiffres."; return; }
+    if (o.nouveau && document.getElementById("code-2").value.trim() !== code) { err.textContent = "Les deux saisies ne sont pas identiques."; return; }
+    ok.disabled = true; err.textContent = ""; ok.textContent = "Un instant…";
+    let m; try { m = await valider(code); } catch (x) { m = "Le code n’a pas pu être vérifié."; }
+    if (m) { if (document.getElementById("code")) { ok.disabled = false; ok.textContent = "Valider"; err.textContent = m; un.value = ""; if (o.nouveau) document.getElementById("code-2").value = ""; un.focus(); } }
+    else mutFermerCode();
+  };
+  if (o.oubli) document.getElementById("code-oubli").onclick = (e) => {
+    const b = e.currentTarget; if (b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = "Confirmer : retirer la carte de tous mes appareils"; return; }
+    mutRetirer().then((m) => { mutFermerCode(); blocMutuelle(m, true); });
+  };
+  un.focus();
+}
+const MUT_TEXTE_NOUVEAU = "Ce code chiffre la carte avant qu’elle quitte cet appareil ; il sera demandé pour l’afficher ou l’envoyer. Il n’est gardé nulle part : s’il est oublié, il faudra rajouter la carte.";
+
+/* la base n'accepte que 3 Mo : une photo plus lourde ou d'un autre format que JPEG, PNG ou WebP est refaite en JPEG */
+async function mutPreparer(f){
+  if (/^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= MUT.max) return f.slice(0, f.size, f.type);
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("illisible")); i.src = URL.createObjectURL(f); });
+  for (const cote of [2800, 2200, 1700]) {
+    const k = Math.min(1, cote / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.88));
+    if (b && b.size <= MUT.max) { URL.revokeObjectURL(img.src); return b; }
+  }
+  URL.revokeObjectURL(img.src); throw new Error("trop lourde");
+}
+
+/* ---------- la ligne du document ---------- */
 let mutAdresse = null;
-/* 28/12/2026 (JFD) : une LIGNE par document — son nom, un bouton « Afficher », un bouton « Envoyer par mail ».
-   « Afficher » ouvre l'image en grand (toucher l'image l'agrandit) ; remplacer ou retirer l'image se fait depuis cette vue. */
-async function blocMutuelle(msg){
+async function blocMutuelle(msg, sansAccord){
+  if (ficheCourante !== "sante" || document.getElementById("fiche").hidden) return;
   const corps = document.getElementById("fiche-corps");
   let zone = document.getElementById("mut"); if (!zone) { zone = document.createElement("div"); zone.id = "mut"; corps.appendChild(zone); }
-  let image = null; try { image = await mutFaire("readonly", (m) => m.get(MUT.cle)); } catch (e) {}
+  const local = await mutLocale();
+  if (mutOuvert && !(local && local.chiffre)) mutVerrouiller();
   const note = msg ? '<p class="mut-note" role="status">' + echap(msg) + "</p>" : "";
+  const b = (id, lib, plein) => '<button type="button" class="doc-b' + (plein ? " plein" : "") + '" id="' + id + '">' + lib + "</button>";
   zone.innerHTML = '<h3>Mes documents</h3><div class="doc"><span class="doc-nom">Carte de mutuelle</span>' +
-    (image ? '<button type="button" class="doc-b" id="mut-afficher">Afficher</button><button type="button" class="doc-b plein" id="mut-envoyer">Envoyer par mail</button>'
-           : '<button type="button" class="doc-b plein" id="mut-ajouter">Ajouter l’image</button>') + "</div>" + note +
-    '<p class="mut-note">L’image reste sur cet appareil : elle n’est ni envoyée au serveur de l’appli ni rangée ailleurs.</p>';
-  if (image) {
-    document.getElementById("mut-afficher").onclick = () => mutAfficher(image);
-    document.getElementById("mut-envoyer").onclick = () => mutEnvoyer(image);
-  } else document.getElementById("mut-ajouter").onclick = mutChoisir;
+    (mutOuvert ? b("mut-afficher", "Afficher") + b("mut-envoyer", "Envoyer par mail", true)
+      : local && local.chiffre ? b("mut-ouvrir", "Déverrouiller", true)
+      : local && local.clair ? b("mut-proteger", "Protéger par un code", true)
+      : b("mut-ajouter", "Ajouter l’image", true)) + "</div>" + note +
+    '<p class="mut-note">La carte est chiffrée par votre code à 6 chiffres avant de quitter l’appareil : la base de l’appli n’en garde qu’une version illisible sans ce code.</p>';
+  const sur = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+  sur("mut-afficher", () => mutAfficher(mutOuvert.image));
+  sur("mut-envoyer", () => mutEnvoyer(mutOuvert.image));
+  sur("mut-ajouter", mutChoisir);
+  sur("mut-ouvrir", () => mutDemanderCode({ titre: "Carte de mutuelle", texte: "Saisissez votre code pour déverrouiller la carte.", oubli: true }, async (code) => {
+    const l = await mutLocale(); if (!l || !l.chiffre) return "La carte n’est plus sur cet appareil.";
+    let o; try { o = await mutDechiffrer(l.chiffre, code); } catch (e) { return "Code incorrect."; }
+    mutTenirOuvert(o); blocMutuelle("", true);
+  }));
+  sur("mut-proteger", () => mutDemanderCode({ titre: "Choisir le code", texte: MUT_TEXTE_NOUVEAU, nouveau: true }, (code) => mutNouvelle(local.clair, code)));
+  if (!sansAccord) mutAccorder(local);
+}
+/* s'accorde avec la base ; sans réseau, on garde simplement la copie de l'appareil */
+async function mutAccorder(local){
+  let d;
+  try { const r = await appel("/api/document?cle=" + MUT.cle + "&info=1"); if (!r.ok) return; d = await r.json(); } catch (e) { return; }
+  const chiffre = local && local.chiffre;
+  if (d.present) {
+    if (chiffre && local.maj === d.maj) return;
+    try { const r = await appel("/api/document?cle=" + MUT.cle); if (!r.ok) return; const c = await r.json(); if (!c.present) return;
+      await mutGarder(mutDepuisBase64(c.donnees, MUT.type), c.maj); mutVerrouiller(); blocMutuelle(chiffre ? "Carte mise à jour depuis la base." : "", true); } catch (e) {}
+  } else if (chiffre && !local.maj) { mutPousser(chiffre);                  // chiffrée sur cet appareil, dépôt à refaire
+  } else if (chiffre) { await mutOublier(); mutVerrouiller(); blocMutuelle("La carte a été retirée depuis un autre appareil.", true); }
+}
+/* envoie le contenu chiffré à la base ; rend l'horodatage, ou lève une erreur portant le message à montrer */
+async function mutPousser(chiffre){
+  let r, d = {};
+  try { r = await appel("/api/document", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle: MUT.cle, type: MUT.type, donnees: await mutEnBase64(chiffre) }) });
+    d = await r.json().catch(() => ({})); } catch (e) { r = null; }
+  if (r && r.ok && d.maj) { await mutGarder(chiffre, d.maj); return d.maj; }
+  throw new Error(d.erreur || "");
+}
+/* chiffre l'image avec la clé donnée, la dépose dans la base et en garde la copie chiffrée sur l'appareil */
+async function mutDeposer(image, cle, sel){
+  const chiffre = await mutChiffrer(image, cle, sel);
+  let m = "Carte chiffrée et rangée dans la base : elle est disponible sur tous vos appareils, avec votre code.";
+  try { await mutPousser(chiffre); }
+  catch (e) { await mutGarder(chiffre, null); m = (e.message ? e.message + " " : "") + "La carte n’a pas pu être rangée dans la base : elle reste, chiffrée, sur cet appareil pour l’instant."; }
+  mutTenirOuvert({ image, cle, sel }); blocMutuelle(m, true);
+}
+async function mutNouvelle(image, code){
+  const sel = crypto.getRandomValues(new Uint8Array(16)); await mutDeposer(image, await mutCle(code, sel), sel);
+}
+async function mutRetirer(){
+  let r = null; try { r = await appel("/api/document?cle=" + MUT.cle, { method: "DELETE" }); } catch (x) {}
+  if (!r || !r.ok) return "La carte n’a pas pu être retirée de la base. Réessayez avec du réseau.";
+  await mutOublier(); mutVerrouiller(); return "Carte retirée de la base et de cet appareil.";
 }
 function mutChoisir(){
   const c = document.createElement("input"); c.type = "file"; c.accept = "image/*";
   c.onchange = async () => { const f = c.files && c.files[0]; if (!f) return; mutFermerVue();
-    if (!/^image\//.test(f.type)) return blocMutuelle("Ce fichier n’est pas une image.");
-    try { await mutFaire("readwrite", (m) => m.put(f.slice(0, f.size, f.type), MUT.cle)); blocMutuelle("Image enregistrée sur cet appareil."); }
-    catch (e) { blocMutuelle("L’image n’a pas pu être enregistrée sur cet appareil."); } };
+    if (!/^image\//.test(f.type)) return blocMutuelle("Ce fichier n’est pas une image.", true);
+    let image; try { image = await mutPreparer(f); } catch (e) { return blocMutuelle("Cette image n’a pas pu être lue ou reste trop lourde (3 Mo au plus).", true); }
+    if (mutOuvert) { blocMutuelle("Envoi de la carte…", true); return mutDeposer(image, mutOuvert.cle, mutOuvert.sel); }      // remplacement : même code
+    mutDemanderCode({ titre: "Choisir le code", texte: MUT_TEXTE_NOUVEAU, nouveau: true }, (code) => mutNouvelle(image, code)); };
   c.click();
 }
 function mutFermerVue(){
@@ -327,13 +492,19 @@ function mutAfficher(image){
   const v = document.createElement("div"); v.id = "vue"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Carte de mutuelle");
   v.innerHTML = '<div class="vue-barre"><span>Carte de mutuelle</span><button type="button" id="vue-fermer">Fermer</button></div>' +
     '<div class="vue-zone"><img alt="Carte de mutuelle" src="' + mutAdresse + '"></div>' +
-    '<div class="vue-bas"><button type="button" class="plein" id="vue-envoyer">Envoyer par mail</button><button type="button" id="vue-changer">Remplacer l’image</button><button type="button" id="vue-retirer">Retirer de cet appareil</button></div>';
+    '<div class="vue-bas"><button type="button" class="plein" id="vue-envoyer">Envoyer par mail</button><button type="button" id="vue-changer">Remplacer l’image</button>' +
+    '<button type="button" id="vue-code">Changer le code</button><button type="button" id="vue-retirer">Retirer la carte</button></div>';
   document.body.appendChild(v);
   v.querySelector("img").onclick = (e) => e.currentTarget.classList.toggle("grand");
   document.getElementById("vue-fermer").onclick = mutFermerVue;
   document.getElementById("vue-envoyer").onclick = () => mutEnvoyer(image);
   document.getElementById("vue-changer").onclick = mutChoisir;
-  document.getElementById("vue-retirer").onclick = async () => { await mutFaire("readwrite", (m) => m.delete(MUT.cle)); mutFermerVue(); blocMutuelle("Image retirée de cet appareil."); };
+  document.getElementById("vue-code").onclick = () => mutDemanderCode({ titre: "Changer le code", texte: MUT_TEXTE_NOUVEAU, nouveau: true }, (code) => { mutFermerVue(); return mutNouvelle(image, code); });
+  /* retirer la carte l'enlève de la base, donc de tous les appareils : on demande confirmation dans la vue elle-même */
+  document.getElementById("vue-retirer").onclick = (e) => {
+    const b = e.currentTarget; if (b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = "Confirmer : retirer de tous mes appareils"; return; }
+    mutRetirer().then((m) => blocMutuelle(m, true));
+  };
   document.getElementById("vue-fermer").focus();
 }
 async function mutEnvoyer(image){
@@ -341,14 +512,14 @@ async function mutEnvoyer(image){
   const fichier = new File([image], MUT.nom, { type: image.type || "image/jpeg" });
   if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
     try { await navigator.share({ files: [fichier], title: sujet, text: texte }); }
-    catch (e) { if (e && e.name !== "AbortError") blocMutuelle("L’envoi n’a pas abouti. Réessayez."); }
+    catch (e) { if (e && e.name !== "AbortError") blocMutuelle("L’envoi n’a pas abouti. Réessayez.", true); }
     return;
   }
   // poste qui ne sait pas partager un fichier : on enregistre l'image et on ouvre un message à compléter
   const a = document.createElement("a"); a.href = URL.createObjectURL(fichier); a.download = MUT.nom; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   location.href = "mailto:?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(texte);
-  blocMutuelle("Sur ce poste, l’image vient d’être enregistrée dans les téléchargements : joignez-la au message qui s’ouvre.");
+  blocMutuelle("Sur ce poste, l’image vient d’être enregistrée dans les téléchargements : joignez-la au message qui s’ouvre.", true);
 }
 function fermerFiche(){ document.getElementById("fiche").hidden = true; if(ficheRetour && ficheRetour.focus) ficheRetour.focus(); }
 document.getElementById("fiche-fermer").addEventListener("click", fermerFiche);
