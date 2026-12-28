@@ -87,12 +87,26 @@
 
   /* ---------- fiche d'une tuile ---------- */
   #fiche{position:fixed;inset:0;z-index:50;background:rgba(20,3,6,.66);display:flex;align-items:flex-end;justify-content:center;padding:0 12px calc(16px + var(--bas))}
-  #fiche .carte{width:100%;max-width:560px;background:#561019;border:1px solid var(--ligne);border-radius:20px;padding:22px 24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  #fiche .carte{width:100%;max-width:560px;max-height:calc(100dvh - 40px);overflow:auto;background:#561019;border:1px solid var(--ligne);border-radius:20px;padding:22px 24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
   #fiche h2{margin:0 0 2px;font-family:var(--serif);font-size:24px;font-weight:600}
   #fiche .etat{display:inline-block;margin:6px 0 12px;padding:3px 10px;border-radius:999px;border:1px solid var(--or);color:var(--or);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:600}
   #fiche p{margin:0 0 10px;font-size:14px;line-height:1.55;color:#EADFD8}
   #fiche ul{margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.6;color:#EADFD8}
   #fiche .fermer{margin-top:4px;padding:9px 18px;border:0;border-radius:10px;background:var(--or);color:#4A0D14;font-weight:700}
+  #fiche h3{margin:16px 0 6px;padding-top:14px;border-top:1px solid var(--ligne);font-family:var(--serif);font-size:18px;font-weight:600}
+  #fiche .doc{display:flex;align-items:center;gap:7px;padding:10px 10px 10px 12px;border:1px solid var(--ligne);border-radius:12px;background:rgba(0,0,0,.16);margin:0 0 10px}
+  #fiche .doc-nom{flex:1 1 auto;min-width:0;font-weight:600;font-size:15px;line-height:1.25}
+  #fiche .doc-b{flex:none;white-space:nowrap;padding:9px 11px;font-size:13.5px}
+  .doc-b,#vue button{padding:9px 14px;border:1px solid rgba(246,238,223,.45);border-radius:10px;background:none;color:#F6EEDF;font-weight:600;font-size:14px}
+  .doc-b.plein,#vue button.plein{background:#F6EEDF;border-color:#F6EEDF;color:#4A0D14}
+  #vue{position:fixed;inset:0;z-index:60;background:#24060A;display:flex;flex-direction:column}
+  #vue .vue-barre{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-family:var(--serif);font-size:18px;font-weight:600}
+  #vue .vue-zone{flex:1;overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}
+  #vue .vue-zone img{display:block;width:100%;height:auto;cursor:zoom-in}
+  #vue .vue-zone img.grand{width:260%;max-width:none;cursor:zoom-out}
+  #vue .vue-bas{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px calc(12px + var(--bas))}
+  #vue .vue-bas .plein{flex:1 1 100%;padding:13px 14px;font-size:16px}
+  #fiche .mut-note{font-size:12.5px;color:var(--sourd)}
   @media (min-width:900px){ #fiche{align-items:center} }
 
   /* ---------- voile d'accès (connexion de la PLATEFORME) ---------- */
@@ -236,7 +250,7 @@ const TUILES = [
     icone: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M8.5 14.5l2 2 4-4"/>',
     texte: "Toutes les dates à venir, toutes tuiles confondues. C'est lui qui porte les alertes.",
     points: ["Fin de bail, révision de rente, taxes, échéances de prêt, assemblées", "Alerte sur le téléphone, bilan mensuel par courriel"] },
-  { id: "sante", nom: "Santé", sous: "mes documents", etat: "avenir", rang: "Après vérification de l'hébergement",
+  { id: "sante", nom: "Santé", sous: "mes documents", etat: "avenir", rang: "Carte de mutuelle prête ; le reste après vérification de l'hébergement",
     icone: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>',
     texte: "Mes documents médicaux, faciles à retrouver et toujours disponibles.",
     points: ["Pour moi seul", "Documents chiffrés, rangés à part chez un hébergeur certifié"] },
@@ -258,7 +272,83 @@ function ouvrirFiche(t){
   document.getElementById("fiche-titre").textContent = t.nom;
   document.getElementById("fiche-etat").textContent = LIBELLE_ETAT[t.etat] || t.etat;
   document.getElementById("fiche-corps").innerHTML = "<p>" + echap(t.texte) + "</p><ul>" + t.points.map((p) => "<li>" + echap(p) + "</li>").join("") + "</ul><p><i>" + echap(t.rang) + ".</i></p>";
+  if (t.id === "sante") blocMutuelle();
   document.getElementById("fiche").hidden = false; document.getElementById("fiche-fermer").focus();
+}
+
+/* =====================================================================================================================
+   CARTE DE MUTUELLE (28/12/2026, JFD) — dans la fiche Santé : l'image de la carte et un bouton « Envoyer par mail »
+   (à la pharmacie, par exemple). L'image est choisie une fois sur l'appareil et N'EN SORT PAS : elle est gardée dans
+   le navigateur de cet appareil (IndexedDB), jamais envoyée au serveur de l'appli, jamais dans le dépôt (qui est public).
+   L'envoi passe par la feuille de partage de l'appareil (Mail, avec l'image en pièce jointe) ; sur un poste qui ne sait
+   pas partager un fichier, l'image est enregistrée et un message vide s'ouvre, à compléter en joignant l'image.
+   ===================================================================================================================== */
+const MUT = { base: "dumetz-appareil", magasin: "documents", cle: "carte-mutuelle", nom: "Carte mutuelle.jpg" };
+function mutBase(){
+  return new Promise((ok, ko) => { const q = indexedDB.open(MUT.base, 1);
+    q.onupgradeneeded = () => q.result.createObjectStore(MUT.magasin); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+}
+async function mutFaire(mode, geste){
+  const b = await mutBase();
+  return new Promise((ok, ko) => { const tr = b.transaction(MUT.magasin, mode), q = geste(tr.objectStore(MUT.magasin));
+    tr.oncomplete = () => { b.close(); ok(q && q.result); }; tr.onerror = tr.onabort = () => { b.close(); ko(tr.error); }; });
+}
+let mutAdresse = null;
+/* 28/12/2026 (JFD) : une LIGNE par document — son nom, un bouton « Afficher », un bouton « Envoyer par mail ».
+   « Afficher » ouvre l'image en grand (toucher l'image l'agrandit) ; remplacer ou retirer l'image se fait depuis cette vue. */
+async function blocMutuelle(msg){
+  const corps = document.getElementById("fiche-corps");
+  let zone = document.getElementById("mut"); if (!zone) { zone = document.createElement("div"); zone.id = "mut"; corps.appendChild(zone); }
+  let image = null; try { image = await mutFaire("readonly", (m) => m.get(MUT.cle)); } catch (e) {}
+  const note = msg ? '<p class="mut-note" role="status">' + echap(msg) + "</p>" : "";
+  zone.innerHTML = '<h3>Mes documents</h3><div class="doc"><span class="doc-nom">Carte de mutuelle</span>' +
+    (image ? '<button type="button" class="doc-b" id="mut-afficher">Afficher</button><button type="button" class="doc-b plein" id="mut-envoyer">Envoyer par mail</button>'
+           : '<button type="button" class="doc-b plein" id="mut-ajouter">Ajouter l’image</button>') + "</div>" + note +
+    '<p class="mut-note">L’image reste sur cet appareil : elle n’est ni envoyée au serveur de l’appli ni rangée ailleurs.</p>';
+  if (image) {
+    document.getElementById("mut-afficher").onclick = () => mutAfficher(image);
+    document.getElementById("mut-envoyer").onclick = () => mutEnvoyer(image);
+  } else document.getElementById("mut-ajouter").onclick = mutChoisir;
+}
+function mutChoisir(){
+  const c = document.createElement("input"); c.type = "file"; c.accept = "image/*";
+  c.onchange = async () => { const f = c.files && c.files[0]; if (!f) return; mutFermerVue();
+    if (!/^image\//.test(f.type)) return blocMutuelle("Ce fichier n’est pas une image.");
+    try { await mutFaire("readwrite", (m) => m.put(f.slice(0, f.size, f.type), MUT.cle)); blocMutuelle("Image enregistrée sur cet appareil."); }
+    catch (e) { blocMutuelle("L’image n’a pas pu être enregistrée sur cet appareil."); } };
+  c.click();
+}
+function mutFermerVue(){
+  const v = document.getElementById("vue"); if (v) v.remove();
+  if (mutAdresse) { URL.revokeObjectURL(mutAdresse); mutAdresse = null; }
+}
+function mutAfficher(image){
+  mutFermerVue(); mutAdresse = URL.createObjectURL(image);
+  const v = document.createElement("div"); v.id = "vue"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Carte de mutuelle");
+  v.innerHTML = '<div class="vue-barre"><span>Carte de mutuelle</span><button type="button" id="vue-fermer">Fermer</button></div>' +
+    '<div class="vue-zone"><img alt="Carte de mutuelle" src="' + mutAdresse + '"></div>' +
+    '<div class="vue-bas"><button type="button" class="plein" id="vue-envoyer">Envoyer par mail</button><button type="button" id="vue-changer">Remplacer l’image</button><button type="button" id="vue-retirer">Retirer de cet appareil</button></div>';
+  document.body.appendChild(v);
+  v.querySelector("img").onclick = (e) => e.currentTarget.classList.toggle("grand");
+  document.getElementById("vue-fermer").onclick = mutFermerVue;
+  document.getElementById("vue-envoyer").onclick = () => mutEnvoyer(image);
+  document.getElementById("vue-changer").onclick = mutChoisir;
+  document.getElementById("vue-retirer").onclick = async () => { await mutFaire("readwrite", (m) => m.delete(MUT.cle)); mutFermerVue(); blocMutuelle("Image retirée de cet appareil."); };
+  document.getElementById("vue-fermer").focus();
+}
+async function mutEnvoyer(image){
+  const sujet = "Carte de mutuelle (tiers payant)", texte = "Bonjour,\n\nVeuillez trouver ci-joint ma carte de mutuelle (tiers payant).\n\nCordialement";
+  const fichier = new File([image], MUT.nom, { type: image.type || "image/jpeg" });
+  if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+    try { await navigator.share({ files: [fichier], title: sujet, text: texte }); }
+    catch (e) { if (e && e.name !== "AbortError") blocMutuelle("L’envoi n’a pas abouti. Réessayez."); }
+    return;
+  }
+  // poste qui ne sait pas partager un fichier : on enregistre l'image et on ouvre un message à compléter
+  const a = document.createElement("a"); a.href = URL.createObjectURL(fichier); a.download = MUT.nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  location.href = "mailto:?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(texte);
+  blocMutuelle("Sur ce poste, l’image vient d’être enregistrée dans les téléchargements : joignez-la au message qui s’ouvre.");
 }
 function fermerFiche(){ document.getElementById("fiche").hidden = true; if(ficheRetour && ficheRetour.focus) ficheRetour.focus(); }
 document.getElementById("fiche-fermer").addEventListener("click", fermerFiche);
