@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DUMETZ">
 <title>DUMETZ</title>
-<!-- DUMETZ — version 0.6 (28/12/2026) — 0.6 : tuile VIAGER, tableau de bord (bien, rente, financement)
+<!-- DUMETZ — version 0.8 (28/12/2026) — 0.8 : la tuile VIAGER devient une appli en mosaïque de cadres (plans, charges à réclamer, courrier) ; avant : — 0.6 : tuile VIAGER, tableau de bord (bien, rente, financement) ; 0.7 : quatrième bloc, le crédirentier (identité, âge, espérance de vie)
      Lanceur à tuiles. Entrée par la connexion de la PLATEFORME (CARNET), réservée au propriétaire ; rien n'est affiché
      tant que le SERVEUR de l'appli (/api/etat) ne l'a pas reconnu.
      0.4 : même dessin et mêmes polices que le lanceur FIDAL Apps, en ROUGE BORDEAUX (FIDAL Apps est bleu nuit, FIDAL Test vert) ;
@@ -119,7 +119,29 @@
   #vue .vue-bas{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px calc(12px + var(--bas))}
   #vue .vue-bas .plein{flex:1 1 100%;padding:13px 14px;font-size:16px}
   #fiche .mut-note{font-size:12.5px;color:var(--sourd)}
-  /* ---------- tableau de bord du viager ---------- */
+  /* ---------- appli Viager : mosaïque de cadres, tout à l'écran sur ordinateur ---------- */
+  #appli{max-width:1500px;margin:0 auto;padding:calc(14px + var(--haut)) 20px calc(16px + var(--bas));display:flex;flex-direction:column;gap:12px;min-height:100dvh}
+  .appli-tete{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .appli-tete h1{margin:0;font-family:var(--serif);font-size:26px;font-weight:700;flex:1 1 auto}
+  .appli-tete .mut-note{font-size:12.5px;color:var(--sourd)}
+  .mosaique{flex:1 1 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:12px;min-height:0}
+  .cadre{display:flex;flex-direction:column;min-width:0;min-height:0;background:#561019;border:1px solid var(--ligne);border-radius:16px;padding:12px 14px;overflow:hidden}
+  .cadre header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .cadre h3{margin:0;font-size:11.5px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700;color:var(--or)}
+  .cadre-plus{padding:4px 10px;border:1px solid rgba(246,238,223,.35);border-radius:999px;background:none;color:#F6EEDF;font-size:12px;font-weight:600}
+  .cadre-plus:hover{background:rgba(255,255,255,.08)}
+  .cadre-corps{flex:1 1 auto;min-height:0;overflow:auto;font-size:13.5px;line-height:1.45}
+  .cadre-corps p{margin:0 0 8px;color:#EADFD8}
+  .cadre .grand{font-family:var(--serif);font-size:26px;font-weight:600;line-height:1.1;margin:0 0 8px;font-variant-numeric:tabular-nums}
+  .cadre .grand small{display:block;font-family:var(--sans);font-size:12px;font-weight:400;color:var(--sourd);margin-top:3px}
+  .cadre .k{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--ligne)}
+  .cadre .k span{color:var(--sourd)} .cadre .k b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+  .cadre .alerte{border:1px solid var(--or);border-radius:10px;padding:6px 9px;color:#FBEFC4;background:rgba(227,204,122,.08);font-size:13px}
+  .cadre .lien,#fiche .lien{color:var(--or);font-weight:600}
+  .carte-plan{width:100%;height:100%;min-height:180px;border:0;border-radius:10px;background:#24060A}
+  @media (max-width:1100px){ .mosaique{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(230px,auto)} }
+  @media (max-width:640px){ #appli{padding-left:14px;padding-right:14px} .mosaique{grid-template-columns:1fr;grid-auto-rows:auto} .cadre-corps{overflow:visible} .carte-plan{height:240px} }
+  /* ---------- détail d'un cadre du viager ---------- */
   #fiche .carte.large{max-width:760px}
   #fiche .vg-l{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0;border-bottom:1px dashed var(--ligne);font-size:14px;line-height:1.4}
   #fiche .vg-l span{color:var(--sourd);flex:0 1 auto}
@@ -167,6 +189,16 @@
   <div class="pied" id="pied"></div>
 </div>
 
+<div id="appli" hidden>
+  <div class="appli-tete">
+    <button type="button" class="doc-b" id="appli-retour">‹ Retour</button>
+    <h1>Viager</h1>
+    <span class="mut-note" id="appli-maj" role="status"></span>
+    <button type="button" class="doc-b" id="appli-saisir">Mettre à jour la fiche</button>
+  </div>
+  <div class="mosaique" id="appli-grille"></div>
+</div>
+
 <div id="fiche" hidden><div class="carte" role="dialog" aria-modal="true" aria-labelledby="fiche-titre">
   <h2 id="fiche-titre"></h2><span class="etat" id="fiche-etat"></span><div id="fiche-corps"></div>
   <button type="button" class="fermer" id="fiche-fermer">Fermer</button>
@@ -202,7 +234,7 @@ async function appel(url, options){
   return r;
 }
 function carte(html){ document.getElementById("voile").hidden = false; document.getElementById("v-carte").innerHTML = "<h1>DUMETZ</h1>" + html; }
-function fermerPage(){ document.getElementById("page").hidden = true; document.getElementById("fiche").hidden = true; }
+function fermerPage(){ document.getElementById("page").hidden = true; document.getElementById("fiche").hidden = true; document.getElementById("appli").hidden = true; }
 
 function ecranConnexion(message, garde){
   const code = !!(garde && garde.code);
@@ -290,7 +322,7 @@ function dessinerGrille(){
   TUILES.forEach((t, i) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "appli " + t.etat; b.style.animationDelay = (0.05 + i * 0.07) + "s";
     b.innerHTML = '<span class="tuile"><svg viewBox="0 0 24 24" aria-hidden="true">' + t.icone + '</svg></span><span class="nom">' + echap(t.nom) + "<small>" + echap(t.sous) + "</small></span>";
-    b.addEventListener("click", () => { if(t.url) location.href = t.url; else ouvrirFiche(t); });
+    b.addEventListener("click", () => { if(t.url) location.href = t.url; else if(t.id === "viager") vgOuvrir(); else ouvrirFiche(t); });
     g.appendChild(b);
   });
 }
@@ -303,9 +335,8 @@ function ouvrirFiche(t){
   document.getElementById("fiche-etat").textContent = LIBELLE_ETAT[t.etat] || t.etat;
   document.getElementById("fiche-corps").innerHTML = "<p>" + echap(t.texte) + "</p><ul>" + t.points.map((p) => "<li>" + echap(p) + "</li>").join("") + "</ul><p><i>" + echap(t.rang) + ".</i></p>";
   document.getElementById("fiche").hidden = false; document.getElementById("fiche-fermer").focus();
-  document.querySelector("#fiche .carte").classList.toggle("large", t.id === "viager");
+  document.querySelector("#fiche .carte").classList.remove("large"); document.getElementById("fiche-etat").hidden = false;
   if (t.id === "sante") blocMutuelle();
-  if (t.id === "viager") vgOuvrir();
 }
 
 /* =====================================================================================================================
@@ -543,7 +574,10 @@ async function mutEnvoyer(image){
    VIAGER — tableau de bord (0.6, 28/12/2026). Trois blocs, dans l'ordre arrêté par JFD le 28/12/2026 :
    1) CARACTÉRISTIQUES DU BIEN (désignation complète reprise de l'acte) ;
    2) RENTE : montant initial, montant actuel, quatre prochains versements ; indice de départ, indice actuel, prochaine révision ;
-   3) FINANCEMENT : montant initial du prêt, mensualité actuelle, quatre prochaines mensualités, reste à rembourser.
+   3) FINANCEMENT : montant initial du prêt, mensualité actuelle, quatre prochaines mensualités, reste à rembourser ;
+   4) CRÉDIRENTIER (0.7, demandé le 28/12/2026) : fiche d'identité, âge, et durée de vie restante lue dans la table de
+      mortalité déposée dans la fiche (espérance de vie et survivants par âge, interpolés entre deux anniversaires).
+      C'est une moyenne de population, pas une prévision pour une personne : l'écran le dit.
    Le dépôt est public : AUCUNE donnée ici. Tout vient de la « fiche » gardée dans la base (api/fiche.js), que le
    propriétaire dépose et met à jour depuis cet écran. Le code ne fait que les calculs et la mise en forme :
    - rente : nouveau montant = dernier montant × nouvel indice ÷ indice ayant servi au dernier montant (arrondi au centime) ;
@@ -670,45 +704,167 @@ function vgBlocPret(p, auj){
   h += vgL("Dernière échéance", c.tableau ? vgJour(c.fin) : "") + vgL("Emploi", p.emploi);
   return h + vgNotes(p.notes);
 }
-function vgVisible(){ return ficheCourante === "viager" && !document.getElementById("fiche").hidden; }
+
+/* ---------- le crédirentier : âge, espérance de vie restante, chances d'atteindre un âge ---------- */
+function vgVie(c, auj){
+  auj = vgMinuit(auj);
+  const n = vgDate(c.naissance); if (!n) throw new Error("naissance");
+  let ans = auj.getFullYear() - n.getFullYear(); let anniv = new Date(n.getFullYear() + ans, n.getMonth(), n.getDate());
+  if (anniv > auj) { ans--; anniv = new Date(n.getFullYear() + ans, n.getMonth(), n.getDate()); }
+  const suivant = new Date(n.getFullYear() + ans + 1, n.getMonth(), n.getDate());
+  let mois = (auj.getFullYear() - anniv.getFullYear()) * 12 + auj.getMonth() - anniv.getMonth(); if (auj.getDate() < anniv.getDate()) mois--;
+  const part = (auj - anniv) / (suivant - anniv), age = ans + part;
+  const r = { ans, mois, age, prochain: suivant, table: false };
+  const t = c.table && c.table.ages; if (!t) return r;
+  const l = (x) => t[String(x)];
+  const entre = (cle) => { const a = l(ans), b = l(ans + 1); if (!a || !vgNum(a[cle])) return null; return b && vgNum(b[cle]) ? a[cle] + (b[cle] - a[cle]) * part : a[cle]; };
+  const e = entre("e"), s = entre("s"); if (!vgNum(e)) return r;
+  r.table = true; r.reste = e; r.terme = new Date(auj.getTime() + e * 365.25 * 86400000); r.ageTerme = age + e;
+  r.chances = [];
+  if (vgNum(s) && s > 0) [95, 97, 100, 105].forEach((k) => { const x = l(k); if (k > age && x && vgNum(x.s)) r.chances.push({ age: k, date: new Date(n.getFullYear() + k, n.getMonth(), n.getDate()), part: x.s / s }); });
+  return r;
+}
+function vgBlocPersonne(c, rente, auj){
+  const v = vgVie(c, auj), dix = (x) => x.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  let h = "<h3>Crédirentier</h3>";
+  if (c.nom) h += "<p><b>" + echap(c.nom) + "</b></p>";
+  h += '<div class="vg-gros">' + vgC("Âge", v.ans + " ans" + (v.mois ? " et " + v.mois + " mois" : ""), "né le " + vgJour(vgDate(c.naissance))) +
+    vgC("Espérance de vie restante", v.table ? dix(v.reste) + " ans" : "—", v.table ? "soit vers " + v.terme.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) + ", à " + Math.floor(v.ageTerme) + " ans" : "table à déposer") + "</div>";
+  h += vgL("Naissance", [c.naissance ? vgJour(vgDate(c.naissance)) : "", c.lieu_naissance].filter(Boolean).join(", à ")) + vgL("Situation", c.situation) + vgL("Adresse", c.adresse);
+  h += vgL("Prochain anniversaire", (v.ans + 1) + " ans le " + vgJour(v.prochain));
+  if (v.table) {
+    if (v.chances.length) h += '<p class="vg-sous">Chances d’atteindre</p>' + v.chances.map((x) => vgL(x.age + " ans (" + x.date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) + ")", Math.round(x.part * 100) + " %")).join("");
+    let m = null; try { m = rente ? vgRente(rente, auj).actuel.montant : null; } catch (e) { m = null; }
+    if (vgNum(m)) h += '<p class="vg-sous">Projection</p>' + vgL("Rentes restant à verser, au montant actuel", "environ " + vgEuro(Math.round(m * 12 * v.reste / 1000) * 1000, 0));
+    const t = c.table; h += '<p class="mut-note">' + echap([t.source, t.periode, t.champ].filter(Boolean).join(" · ")) + ". Moyenne de la population de même sexe et de même âge : ce n’est pas une prévision pour une personne.</p>";
+  }
+  return h + vgNotes(c.notes);
+}
+/* ---------- charges à réclamer au vendeur : part des charges courantes et taxe d'ordures ménagères ---------- */
+function vgCharges(c){
+  c = c || {};
+  const part = (vgNum(c.part_vendeur) ? c.part_vendeur : 70) / 100, somme = (l, k) => vgCent(l.reduce((s, x) => s + x[k], 0));
+  const appels = (c.appels || []).filter((a) => vgNum(a.courantes)).map((a) => ({ libelle: a.libelle || (a.date ? vgJour(vgDate(a.date)) : "Appel"), base: a.courantes, du: vgCent(a.courantes * part) }));
+  const ordures = (c.ordures || []).filter((o) => vgNum(o.montant)).map((o) => ({ libelle: "Taxe d’ordures ménagères " + o.annee, du: o.montant }));
+  const recus = (c.recus || []).filter((r) => vgNum(r.montant)).map((r) => ({ libelle: r.date ? "Reçu le " + vgJour(vgDate(r.date)) : "Reçu", du: r.montant }));
+  const tc = somme(appels, "du"), to = somme(ordures, "du"), tr = somme(recus, "du");
+  return { part, appels, ordures, recus, totalCharges: tc, totalOrdures: to, totalRecus: tr, reste: vgCent(tc + to - tr), vide: !appels.length && !ordures.length };
+}
+function vgCourrier(f){
+  const c = vgCharges(f.charges), acte = f.bien && f.bien.acquisition && f.bien.acquisition.date ? vgJour(vgDate(f.bien.acquisition.date)) : "";
+  const l = [];
+  l.push("Objet : remboursement des charges de copropriété" + (c.ordures.length ? " et de la taxe d’ordures ménagères" : ""), "", "Monsieur,", "");
+  l.push("L’acte de vente" + (acte ? " du " + acte : "") + " prévoit que vous me remboursez " + Math.round(c.part * 100) + " % des charges courantes générales de copropriété, sur présentation des appels du syndic" + (c.ordures.length ? ", ainsi que la taxe d’ordures ménagères comprise dans la taxe foncière" : "") + ".", "");
+  l.push("Vous trouverez ci-joint la copie des pièces. Le décompte s’établit ainsi :", "");
+  c.appels.forEach((a) => l.push("- " + a.libelle + " : " + vgEuro(a.base) + " de charges courantes, soit " + vgEuro(a.du) + " à votre charge"));
+  c.ordures.forEach((o) => l.push("- " + o.libelle + " : " + vgEuro(o.du)));
+  l.push("", "Total : " + vgEuro(vgCent(c.totalCharges + c.totalOrdures)));
+  if (c.totalRecus) l.push("Déjà réglé : " + vgEuro(c.totalRecus));
+  l.push("Reste dû : " + vgEuro(c.reste), "", "Je vous remercie de bien vouloir me régler cette somme, et reste à votre disposition pour en convenir des modalités.", "", "Je vous prie d’agréer, Monsieur, l’expression de mes salutations distinguées.");
+  return l.join("\n");
+}
+function vgBlocCharges(f){
+  const c = vgCharges(f.charges);
+  let h = "<h3>Charges à réclamer</h3>";
+  if (c.vide) return h + '<div class="vg-alerte">Aucun appel de charges n’est encore dans la fiche. Dès qu’ils y seront, le décompte et le courrier se feront ici.</div>' + vgNotes(f.charges && f.charges.notes);
+  h += '<div class="vg-gros">' + vgC("Reste à réclamer", vgEuro(c.reste), "part du vendeur : " + Math.round(c.part * 100) + " % des charges courantes") + "</div>";
+  h += c.appels.map((a) => vgL(a.libelle + " (" + vgEuro(a.base) + ")", vgEuro(a.du))).join("") + c.ordures.map((o) => vgL(o.libelle, vgEuro(o.du))).join("") + c.recus.map((r) => vgL(r.libelle, "− " + vgEuro(r.du))).join("");
+  h += '<p class="vg-sous">Courrier au vendeur</p><textarea id="vg-courrier" readonly spellcheck="false" style="font-family:inherit;font-size:13.5px;min-height:300px">' + echap(vgCourrier(f)) + '</textarea><div class="vg-actions"><button type="button" class="doc-b plein" id="vg-copier">Copier le courrier</button><span class="mut-note" id="vg-copie" role="status"></span></div>';
+  return h + vgNotes(f.charges && f.charges.notes);
+}
+
+/* ---------- l'écran : une mosaïque de cadres qui tient à l'écran ; un clic sur un cadre ouvre son détail ----------
+   Consigne du 28/12/2026 (JFD) : les tuiles sont de vraies applis, pas des fiches qui déroulent. */
+function vgVisible(){ return !document.getElementById("appli").hidden; }
+function vgFermer(){ document.getElementById("appli").hidden = true; document.getElementById("fiche").hidden = true; document.getElementById("page").hidden = false; }
 async function vgOuvrir(msg){
-  if (!vgVisible()) return;
-  const corps = document.getElementById("fiche-corps");
-  corps.innerHTML = '<p class="mut-note">Lecture de la fiche…</p>';
+  ficheCourante = "viager";
+  document.getElementById("page").hidden = true; document.getElementById("appli").hidden = false;
+  const zone = document.getElementById("appli-grille");
+  zone.innerHTML = '<p class="mut-note">Lecture de la fiche…</p>';
   let r, d = {};
   try { r = await appel("/api/fiche?cle=" + VG.cle); d = await r.json().catch(() => ({})); } catch (e) { r = null; }
   if (!vgVisible()) return;
   if (!r || !r.ok) {
-    corps.innerHTML = "<p>" + echap(d.erreur || "La fiche ne peut pas être lue pour l’instant.") + '</p><div class="vg-actions"><button type="button" class="doc-b plein" id="vg-re">Réessayer</button></div>';
+    zone.innerHTML = '<div class="cadre"><p>' + echap(d.erreur || "La fiche ne peut pas être lue pour l’instant.") + '</p><button type="button" class="doc-b plein" id="vg-re">Réessayer</button></div>';
     document.getElementById("vg-re").onclick = () => vgOuvrir(); return;
   }
   vgFiche = d.present && d.donnees && typeof d.donnees === "object" ? d.donnees : null; vgMaj = d.present ? d.maj : null;
   vgDessiner(msg);
 }
+const vgK = (lib, val) => '<div class="k"><span>' + echap(lib) + "</span><b>" + echap(val) + "</b></div>";
+function vgCadre(cle, titre, corps, detail){
+  return '<section class="cadre" data-cadre="' + cle + '"><header><h3>' + echap(titre) + "</h3>" + (detail ? '<button type="button" class="cadre-plus" data-detail="' + cle + '" aria-label="Détail : ' + echap(titre) + '">Détail</button>' : "") + "</header><div class=\"cadre-corps\">" + corps + "</div></section>";
+}
 function vgDessiner(msg){
   if (!vgVisible()) return;
-  const corps = document.getElementById("fiche-corps"), auj = new Date();
-  const note = msg ? '<p class="mut-note" role="status">' + echap(msg) + "</p>" : "";
+  const zone = document.getElementById("appli-grille"), auj = new Date(), f = vgFiche;
+  document.getElementById("appli-maj").textContent = (msg ? msg + " " : "") + (vgMaj && isFinite(+vgMaj) ? "Fiche du " + new Date(+vgMaj).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "." : "");
+  document.getElementById("appli-saisir").textContent = f ? "Mettre à jour la fiche" : "Déposer la fiche";
+  if (!f) { zone.innerHTML = '<div class="cadre"><p>Aucune fiche n’est encore déposée pour le viager. Déposez la fiche de données pour afficher les cadres.</p></div>'; return; }
+  const sur = (fn) => { try { return fn(); } catch (e) { return '<p class="mut-note">Fiche incomplète sur ce point.</p>'; } };
   let h = "";
-  if (!vgFiche) h = "<p>Aucune fiche n’est encore déposée pour le viager. Collez la fiche de données pour afficher le tableau de bord.</p>";
-  else {
-    const bloc = (f, ...a) => { try { return f(...a); } catch (e) { return '<div class="vg-alerte">Ce bloc ne peut pas être affiché : la fiche est incomplète sur ce point.</div>'; } };
-    h = (vgFiche.bien ? bloc(vgBlocBien, vgFiche.bien) : "") + (vgFiche.rente ? bloc(vgBlocRente, vgFiche.rente, auj) : "") + (vgFiche.pret ? bloc(vgBlocPret, vgFiche.pret, auj) : "");
-    if (!h) h = "<p>La fiche déposée ne contient aucun des trois blocs (bien, rente, prêt).</p>";
-  }
-  const maj = vgMaj && isFinite(+vgMaj) ? '<p class="mut-note">Fiche mise à jour le ' + echap(new Date(+vgMaj).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })) + ".</p>" : "";
-  corps.innerHTML = note + h + '<div class="vg-actions"><button type="button" class="doc-b' + (vgFiche ? "" : " plein") + '" id="vg-saisir">' + (vgFiche ? "Mettre à jour la fiche" : "Déposer la fiche") + "</button></div>" + maj;
-  document.getElementById("vg-saisir").onclick = vgSaisir;
+  // 1. le bien
+  h += vgCadre("bien", "Le bien", sur(() => { const b = f.bien || {}, a = b.acquisition || {}, lots = Array.isArray(b.lots) ? b.lots : [];
+    return "<p><b>" + echap(b.titre || "") + "</b></p>" + (lots.length ? vgK("Lots", lots.map((l) => l.numero).join(", ")) : "") + vgK("Cadastre", b.cadastre || "—") +
+      (vgNum(a.prix) ? vgK("Prix", vgEuro(a.prix, 0)) : "") + (vgNum(a.bouquet) ? vgK("Bouquet", vgEuro(a.bouquet, 0)) : "") + (vgNum(a.valeur_venale) ? vgK("Valeur vénale à l’acte", vgEuro(a.valeur_venale, 0)) : ""); }), !!f.bien);
+  // 2. plan de situation
+  h += vgCadre("situation", "Plan de situation", sur(() => { const s = f.bien && f.bien.situation;
+    if (!s || !vgNum(s.lat) || !vgNum(s.lon)) return '<p class="mut-note">Coordonnées du bien absentes de la fiche.</p>';
+    const dx = 0.0045, dy = 0.0024, src = "https://www.openstreetmap.org/export/embed.html?bbox=" + [s.lon - dx, s.lat - dy, s.lon + dx, s.lat + dy].map((x) => x.toFixed(6)).join("%2C") + "&layer=mapnik&marker=" + s.lat.toFixed(6) + "%2C" + s.lon.toFixed(6);
+    return '<iframe class="carte-plan" title="Plan de situation" loading="lazy" src="' + src + '"></iframe>'; }), false);
+  // 3. plan de l'appartement
+  h += vgCadre("plan", "Plan de l’appartement", sur(() => { const b = f.bien || {};
+    if (b.plan_lien && /^https:\/\//.test(b.plan_lien)) return '<p><a class="lien" href="' + echap(b.plan_lien) + '" target="_blank" rel="noopener">Ouvrir le plan</a></p>' + (b.plan_note ? '<p class="mut-note">' + echap(b.plan_note) + "</p>" : "");
+    return '<p class="mut-note">' + echap(b.plan_note || "Aucun plan déposé.") + "</p>"; }), false);
+  // 4. la rente
+  h += vgCadre("rente", "Rente", sur(() => { const r = f.rente, c = vgRente(r, auj), pro = c.versements[0]; let x = "";
+    x += '<div class="grand">' + echap(vgEuro(c.actuel.montant)) + "<small>par mois, depuis le " + echap(vgJour(c.actuel.depuis)) + "</small></div>";
+    if (vgNum(r.virement) && Math.abs(r.virement - c.actuel.montant) >= 0.005) x += '<p class="alerte">Virement en place : ' + echap(vgEuro(r.virement)) + ", à modifier.</p>";
+    const ra = r.rattrapage; if (ra && vgNum(ra.montant) && !ra.verse) x += '<p class="alerte">Rattrapage à verser : ' + echap(vgEuro(ra.montant)) + ".</p>";
+    x += vgK("Montant initial", vgEuro(c.initial.montant)) + (pro ? vgK("Prochain versement", vgJour(pro.date)) : "") + vgK("Prochaine révision", vgJour(c.prochaine)); return x; }), !!f.rente);
+  // 5. le financement
+  h += vgCadre("pret", "Financement", sur(() => { const p = f.pret, c = vgPret(p, auj); let x = "";
+    x += '<div class="grand">' + echap(c.tableau ? vgEuro(c.reste) : "—") + "<small>reste à rembourser</small></div>";
+    x += vgK("Prêt initial", vgNum(p.montant) ? vgEuro(p.montant, 0) : "—") + vgK("Mensualité", c.tableau && !c.solde ? vgEuro(c.mensualite) : "—") + vgK("Dernière échéance", c.tableau ? vgJour(c.fin) : "—"); return x; }), !!f.pret);
+  // 6. le crédirentier
+  h += vgCadre("credirentier", "Crédirentier", sur(() => { const c = f.credirentier, v = vgVie(c, auj); let x = "";
+    x += '<div class="grand">' + v.ans + " ans" + (v.mois ? " et " + v.mois + " mois" : "") + "<small>" + echap(c.nom || "") + "</small></div>";
+    if (v.table) x += vgK("Espérance de vie restante", v.reste.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " ans") + vgK("Soit vers", v.terme.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })) + (v.chances[0] ? vgK("Chances d’atteindre " + v.chances[0].age + " ans", Math.round(v.chances[0].part * 100) + " %") : "");
+    return x; }), !!f.credirentier);
+  // 7. les charges à réclamer
+  h += vgCadre("charges", "Charges à réclamer", sur(() => { const c = vgCharges(f.charges);
+    if (c.vide) return '<p class="mut-note">Aucun appel de charges dans la fiche pour l’instant.</p>';
+    return '<div class="grand">' + echap(vgEuro(c.reste)) + "<small>à réclamer au vendeur</small></div>" + vgK("Charges, part du vendeur", vgEuro(c.totalCharges)) + vgK("Ordures ménagères", vgEuro(c.totalOrdures)) + (c.totalRecus ? vgK("Déjà reçu", vgEuro(c.totalRecus)) : ""); }), true);
+  // 8. la revente
+  h += vgCadre("revente", "Projection de revente", sur(() => { const v = f.revente || {};
+    return (v.note ? "<p>" + echap(v.note) + "</p>" : '<p class="mut-note">Outil de projection à venir dans ce cadre.</p>') + (v.lien && /^https:\/\//.test(v.lien) ? '<p><a class="lien" href="' + echap(v.lien) + '" target="_blank" rel="noopener">Ouvrir la projection</a></p>' : ""); }), false);
+  zone.innerHTML = h;
+  zone.querySelectorAll("[data-detail]").forEach((b) => { b.onclick = () => vgDetail(b.dataset.detail); });
+}
+function vgDetail(cle){
+  const f = vgFiche, auj = new Date(); if (!f) return;
+  const blocs = { bien: () => vgBlocBien(f.bien), rente: () => vgBlocRente(f.rente, auj), pret: () => vgBlocPret(f.pret, auj), credirentier: () => vgBlocPersonne(f.credirentier, f.rente, auj), charges: () => vgBlocCharges(f) };
+  let h; try { h = blocs[cle](); } catch (e) { h = '<div class="vg-alerte">Ce cadre ne peut pas être détaillé : la fiche est incomplète sur ce point.</div>'; }
+  vgPanneau("Viager", h);
+  const c = document.getElementById("vg-copier");
+  if (c) c.onclick = async () => { const t = document.getElementById("vg-courrier"), e = document.getElementById("vg-copie");
+    try { await navigator.clipboard.writeText(t.value); e.textContent = "Copié."; } catch (x) { t.focus(); t.select(); e.textContent = "Sélectionné : faites Ctrl + C."; } };
+}
+function vgPanneau(titre, html){
+  ficheRetour = document.activeElement;
+  document.getElementById("fiche-titre").textContent = titre; document.getElementById("fiche-etat").hidden = true;
+  document.querySelector("#fiche .carte").classList.add("large");
+  document.getElementById("fiche-corps").innerHTML = html.replace(/^<h3>/, '<h3 style="border-top:0;margin-top:0;padding-top:0">');
+  document.getElementById("fiche").hidden = false; document.getElementById("fiche-fermer").focus();
 }
 function vgSaisir(){
   if (!vgVisible()) return;
-  const corps = document.getElementById("fiche-corps");
-  corps.innerHTML = "<h3>Fiche de données du viager</h3><p>Collez ici la fiche, ou corrigez-la, puis enregistrez. Elle est gardée dans la base de l’appli, pas dans le code.</p>" +
+  vgPanneau("Fiche de données du viager", "<p>Collez ici la fiche, ou corrigez-la, puis enregistrez. Elle est gardée dans la base de l’appli, pas dans le code.</p>" +
     '<textarea id="vg-texte" spellcheck="false" autocomplete="off"></textarea><p class="mut-note" id="vg-err" role="alert"></p>' +
-    '<div class="vg-actions"><button type="button" class="doc-b plein" id="vg-ok">Enregistrer</button><button type="button" class="doc-b" id="vg-non">Annuler</button></div>';
+    '<div class="vg-actions"><button type="button" class="doc-b plein" id="vg-ok">Enregistrer</button></div>');
   const t = document.getElementById("vg-texte"), err = document.getElementById("vg-err");
   t.value = vgFiche ? JSON.stringify(vgFiche, null, 2) : "";
-  document.getElementById("vg-non").onclick = () => vgDessiner();
   document.getElementById("vg-ok").onclick = async () => {
     let d; const brut = t.value.trim().replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/, "");
     try { d = JSON.parse(brut); } catch (e) { d = null; }
@@ -717,13 +873,15 @@ function vgSaisir(){
     let r, rep = {};
     try { r = await appel("/api/fiche", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle: VG.cle, donnees: d }) }); rep = await r.json().catch(() => ({})); } catch (e) { r = null; }
     if (!vgVisible()) return;
-    if (r && r.ok && rep.ok) { vgFiche = d; vgMaj = rep.maj; vgDessiner("Fiche enregistrée dans la base."); return; }
+    if (r && r.ok && rep.ok) { vgFiche = d; vgMaj = rep.maj; document.getElementById("fiche").hidden = true; vgDessiner("Fiche enregistrée."); return; }
     b.disabled = false; err.textContent = rep.erreur || "L’enregistrement n’a pas abouti. Réessayez.";
   };
   t.focus();
 }
 function fermerFiche(){ document.getElementById("fiche").hidden = true; if(ficheRetour && ficheRetour.focus) ficheRetour.focus(); }
 document.getElementById("fiche-fermer").addEventListener("click", fermerFiche);
+document.getElementById("appli-retour").addEventListener("click", vgFermer);
+document.getElementById("appli-saisir").addEventListener("click", vgSaisir);
 document.getElementById("fiche").addEventListener("click", (ev) => { if(ev.target.id === "fiche") fermerFiche(); });
 document.addEventListener("keydown", (ev) => { if(ev.key === "Escape" && !document.getElementById("fiche").hidden) fermerFiche(); });
 
